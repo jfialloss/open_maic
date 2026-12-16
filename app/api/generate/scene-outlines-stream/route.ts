@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
         log.info(`[Thinking] Injected default thinkingBudget=4096 for Gemini 2.5 outline generation`);
       } else if (modelString.includes('gemini-3')) {
         thinkingConfig = { enabled: true };
-        log.info(`[Thinking] Thinking enabled for Gemini 3.x (level per model: see getGeminiThinkingLevel) outline generation`);
+        log.info(`[Thinking] Injected default thinkingLevel=high for Gemini 3.x outline generation`);
       }
     }
 
