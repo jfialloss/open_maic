@@ -30,6 +30,14 @@ export function getThinkingConfigFromBody(body: unknown): ThinkingConfig | undef
   return undefined;
 }
 
+/** Modelo por defecto si GENERATION_MODEL no está definido. */
+export const FALLBACK_GENERATION_MODEL = 'google:gemini-3.8-flash';
+
+/** Modelo de generación configurado en el servidor (GENERATION_MODEL) o el de respaldo. */
+export function getServerGenerationModel(): string {
+  return process.env.GENERATION_MODEL?.trim() || FALLBACK_GENERATION_MODEL;
+}
+
 /**
  * Resolve a language model from explicit parameters.
  *
@@ -43,8 +51,9 @@ export function resolveModel(params: {
   requiresApiKey?: boolean;
   thinkingConfig?: ThinkingConfig;
 }): ResolvedModel {
-  // FORZADO para evitar que el frontend mande gemini-2.5-pro por caché
-  const modelString = 'google:gemini-3-flash-preview';
+  // El modelo lo decide el servidor (el frontend podía mandar modelos viejos desde su caché).
+  // Se configura con GENERATION_MODEL, p. ej. "google:gemini-3.8-flash".
+  const modelString = getServerGenerationModel();
   const { providerId, modelId } = parseModelString(modelString);
 
   const clientBaseUrl = params.baseUrl || undefined;

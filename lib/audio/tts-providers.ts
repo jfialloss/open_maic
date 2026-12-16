@@ -90,7 +90,7 @@
  */
 
 import type { TTSModelConfig } from './types';
-import { TTS_PROVIDERS } from './constants';
+import { TTS_PROVIDERS, migrateLegacyGoogleVoice } from './constants';
 import { Buffer } from 'buffer';
 
 /**
@@ -347,67 +347,75 @@ async function generateQwenTTS(config: TTSModelConfig, text: string): Promise<TT
   };
 }
 
+/** Códigos HTTP de Google TTS que vale la pena reintentar (cuota y fallas transitorias). */
+const GOOGLE_TTS_RETRYABLE = new Set([429, 500, 503]);
+const GOOGLE_TTS_MAX_ATTEMPTS = 4;
+
 /**
  * Google Cloud TTS implementation (REST API)
+ *
+ * Reintenta con espera exponencial + jitter ante 429/500/503: la cuota de Google
+ * es por minuto y por proyecto, así que varias clases generándose a la vez pueden
+ * superarla momentáneamente.
  */
 async function generateGoogleTTS(config: TTSModelConfig, text: string): Promise<TTSGenerationResult> {
   const baseUrl = config.baseUrl || TTS_PROVIDERS['google-tts'].defaultBaseUrl;
 
-  // Build the request body for Google Cloud TTS
-  // Example JSON: { "input": {"text": "Hello"}, "voice": {"languageCode": "en-US", "name": "en-US-Journey-F"}, "audioConfig": {"audioEncoding": "MP3"} }
-  const languageCode = config.voice.split('-').slice(0, 2).join('-'); // Extract 'en-US' from 'en-US-Journey-O'
-  
-  // Create query parameters with the API Key
+  // Las voces Journey salieron del catálogo: clientes con ajustes viejos se mapean a Chirp 3 HD.
+  const voiceName = migrateLegacyGoogleVoice(config.voice);
+  const languageCode = voiceName.split('-').slice(0, 2).join('-'); // 'es-US' de 'es-US-Chirp3-HD-Kore'
+
   const url = new URL(`${baseUrl}/text:synthesize`);
   url.searchParams.append('key', config.apiKey!);
 
-  const response = await fetch(url.toString(), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
+  const body = JSON.stringify({
+    input: { text },
+    voice: { languageCode, name: voiceName },
+    audioConfig: {
+      audioEncoding: 'MP3',
+      speakingRate: config.speed || 1.0,
     },
-    body: JSON.stringify({
-      input: {
-        text: text
-      },
-      voice: {
-        languageCode: languageCode,
-        name: config.voice
-      },
-      audioConfig: {
-        audioEncoding: 'MP3',
-        speakingRate: config.speed || 1.0,
-      }
-    }),
   });
 
-  if (!response.ok) {
+  let lastError = 'Google TTS API error: unknown';
+  for (let attempt = 1; attempt <= GOOGLE_TTS_MAX_ATTEMPTS; attempt++) {
+    const response = await fetch(url.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      if (!data.audioContent) {
+        throw new Error('Google TTS error: No audioContent in response');
+      }
+      return {
+        audio: new Uint8Array(Buffer.from(data.audioContent, 'base64')),
+        format: 'mp3',
+      };
+    }
+
     const errorText = await response.text().catch(() => response.statusText);
-    let errorMessage = `Google TTS API error: ${errorText}`;
+    lastError = `Google TTS API error: ${errorText}`;
     try {
       const errorJson = JSON.parse(errorText);
       if (errorJson.error?.message) {
-        errorMessage = `Google TTS API error: ${errorJson.error.message}`;
+        lastError = `Google TTS API error: ${errorJson.error.message}`;
       }
     } catch {
       // Ignored
     }
-    throw new Error(errorMessage);
+
+    if (!GOOGLE_TTS_RETRYABLE.has(response.status) || attempt === GOOGLE_TTS_MAX_ATTEMPTS) {
+      break;
+    }
+    // 1s, 2s, 4s (+ hasta 500 ms de jitter): ~8 s en el peor caso, dentro del maxDuration de 30 s.
+    const delayMs = 1000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 500);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
 
-  const data = await response.json();
-  
-  if (!data.audioContent) {
-    throw new Error('Google TTS error: No audioContent in response');
-  }
-
-  // Google TTS returns base64 encoded audio
-  const audioBuffer = Buffer.from(data.audioContent, 'base64');
-
-  return {
-    audio: new Uint8Array(audioBuffer),
-    format: 'mp3',
-  };
+  throw new Error(lastError);
 }
 
 /**

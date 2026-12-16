@@ -9,7 +9,7 @@ import type { ProviderId } from '@/lib/ai/providers';
 import type { ProvidersConfig } from '@/lib/types/settings';
 import { PROVIDERS } from '@/lib/ai/providers';
 import type { TTSProviderId, ASRProviderId } from '@/lib/audio/types';
-import { DEFAULT_TTS_VOICES } from '@/lib/audio/constants';
+import { DEFAULT_TTS_VOICES, migrateLegacyGoogleVoice } from '@/lib/audio/constants';
 import type { PDFProviderId } from '@/lib/pdf/types';
 import type { ImageProviderId, VideoProviderId } from '@/lib/media/types';
 import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
@@ -257,7 +257,7 @@ const getDefaultProvidersConfig = (): ProvidersConfig => {
 // Initialize default audio config
 const getDefaultAudioConfig = () => ({
   ttsProviderId: 'google-tts' as TTSProviderId,
-  ttsVoice: 'es-US-Journey-F',
+  ttsVoice: 'es-US-Chirp3-HD-Kore',
   ttsSpeed: 1.0,
   asrProviderId: 'gemini-asr' as ASRProviderId,
   asrLanguage: 'es',
@@ -332,7 +332,7 @@ function ensureBuiltInProviders(state: Partial<SettingsState>): void {
       delete state.providersConfig![pid as ProviderId];
       if (state.providerId === pid) {
         state.providerId = 'google';
-        state.modelId = 'gemini-3-flash-preview';
+        state.modelId = 'gemini-3.8-flash';
       }
     }
   });
@@ -382,7 +382,7 @@ const migrateFromOldStorage = () => {
 
   // Parse model selection
   let providerId: ProviderId = 'google';
-  let modelId = 'gemini-3-flash-preview';
+  let modelId = 'gemini-3.8-flash';
   if (oldLlmModel) {
     const [pid, mid] = oldLlmModel.split(':');
     if (pid && mid) {
@@ -445,7 +445,7 @@ export const useSettingsStore = create<SettingsState>()(
       return {
         // Initial state (use migrated data if available)
         providerId: migratedData?.providerId || 'google',
-        modelId: migratedData?.modelId || 'gemini-3-flash-preview',
+        modelId: migratedData?.modelId || 'gemini-3.8-flash',
         providersConfig: migratedData?.providersConfig || getDefaultProvidersConfig(),
         ttsModel: migratedData?.ttsModel || 'openai-tts',
         selectedAgentIds: migratedData?.selectedAgentIds || ['default-1', 'default-2', 'default-3'],
@@ -948,7 +948,7 @@ export const useSettingsStore = create<SettingsState>()(
     },
     {
       name: 'settings-storage',
-      version: 3,
+      version: 4,
       // Migrate persisted state
       migrate: (persistedState: unknown, version: number) => {
         const state = persistedState as Partial<SettingsState>;
@@ -1051,6 +1051,18 @@ export const useSettingsStore = create<SettingsState>()(
           } as SettingsState['webSearchProvidersConfig'];
           delete stateRecord.webSearchApiKey;
           delete stateRecord.webSearchIsServerConfigured;
+        }
+
+        // v3 → v4: modelos Google viejos (preview o retirados) → gemini-3.8-flash.
+        // El servidor decide el modelo real (GENERATION_MODEL); esto alinea lo que muestra la UI.
+        const legacyGoogleModels = ['gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash'];
+        if (state.providerId === 'google' && legacyGoogleModels.includes(state.modelId ?? '')) {
+          state.modelId = 'gemini-3.8-flash';
+        }
+
+        // v3 → v4: voces Google Journey → Chirp 3 HD
+        if (state.ttsVoice) {
+          state.ttsVoice = migrateLegacyGoogleVoice(state.ttsVoice);
         }
 
         return state;

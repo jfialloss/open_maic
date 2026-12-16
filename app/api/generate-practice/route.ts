@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/server/api-response';
 import { callLLM } from '@/lib/ai/llm';
-import { resolveModel } from '@/lib/server/resolve-model';
+import { resolveModel, getServerGenerationModel } from '@/lib/server/resolve-model';
 import { createLogger } from '@/lib/logger';
 import { authenticateRequest } from '@/lib/server/auth';
 import { logTokenUsage } from '@/lib/server/token-logger';
@@ -24,8 +24,8 @@ export async function POST(req: NextRequest) {
       return apiError('MISSING_REQUIRED_FIELD', 400, 'Faltan parámetros requeridos: subject, grade, topic');
     }
 
-    const modelString = providerId && modelId ? `${providerId}:${modelId}` : 'google:gemini-3-flash-preview';
-    const { model } = resolveModel({
+    const modelString = providerId && modelId ? `${providerId}:${modelId}` : getServerGenerationModel();
+    const { model, modelString: usedModelString } = resolveModel({
       modelString,
       providerType: providerId,
       apiKey: apiKey,
@@ -103,7 +103,7 @@ MORE RULES:
       logTokenUsage({
         uid: authUser.uid,
         email: authUser.email || undefined,
-        modelString: modelString,
+        modelString: usedModelString,
         promptTokens: result.usage?.inputTokens ?? (result.usage as any)?.promptTokens ?? 0,
         completionTokens: result.usage?.outputTokens ?? (result.usage as any)?.completionTokens ?? 0,
         source: 'practice',

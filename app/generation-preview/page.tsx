@@ -30,6 +30,7 @@ import { AgentRevealModal } from '@/components/agent/agent-reveal-modal';
 import { createLogger } from '@/lib/logger';
 import { type GenerationSessionState, ALL_STEPS, getActiveSteps } from './types';
 import { StepVisualizer } from './components/visualizers';
+import { fetchWithRetry } from '@/lib/utils/fetch-retry';
 
 const log = createLogger('GenerationPreview');
 
@@ -708,7 +709,7 @@ function GenerationPreviewContent() {
           const audioId = `tts_${action.id}`;
           action.audioId = audioId;
           try {
-            const resp = await fetch('/api/generate/tts', {
+            const resp = await fetchWithRetry('/api/generate/tts', {
               method: 'POST',
               headers: await getApiHeaders(),
               body: JSON.stringify({

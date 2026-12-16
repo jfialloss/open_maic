@@ -638,12 +638,13 @@ export const TTS_PROVIDERS: Record<TTSProviderId, TTSProviderConfig> = {
     defaultBaseUrl: 'https://texttospeech.googleapis.com/v1',
     icon: '/logos/google.svg',
     voices: [
-      { id: 'en-US-Journey-O', name: 'Journey O', language: 'en-US', gender: 'female' },
-      { id: 'en-US-Journey-D', name: 'Journey D', language: 'en-US', gender: 'male' },
-      { id: 'es-ES-Journey-O', name: 'Journey O (ES)', language: 'es-ES', gender: 'female' },
-      { id: 'es-ES-Journey-D', name: 'Journey D (ES)', language: 'es-ES', gender: 'male' },
-      { id: 'es-US-Journey-F', name: 'Journey F (LatAm)', language: 'es-US', gender: 'female' },
-      { id: 'es-US-Journey-D', name: 'Journey D (LatAm)', language: 'es-US', gender: 'male' },
+      // Chirp 3 HD: reemplaza a las voces Journey (fuera del catálogo y con cuota de 30 req/min).
+      { id: 'es-US-Chirp3-HD-Kore', name: 'Kore (LatAm)', language: 'es-US', gender: 'female' },
+      { id: 'es-US-Chirp3-HD-Charon', name: 'Charon (LatAm)', language: 'es-US', gender: 'male' },
+      { id: 'es-ES-Chirp3-HD-Kore', name: 'Kore (ES)', language: 'es-ES', gender: 'female' },
+      { id: 'es-ES-Chirp3-HD-Charon', name: 'Charon (ES)', language: 'es-ES', gender: 'male' },
+      { id: 'en-US-Chirp3-HD-Kore', name: 'Kore', language: 'en-US', gender: 'female' },
+      { id: 'en-US-Chirp3-HD-Charon', name: 'Charon', language: 'en-US', gender: 'male' },
       { id: 'zh-CN-Standard-A', name: 'Standard A (ZH)', language: 'zh-CN', gender: 'female' },
       { id: 'zh-CN-Standard-B', name: 'Standard B (ZH)', language: 'zh-CN', gender: 'male' },
     ],
@@ -900,12 +901,22 @@ export const DEFAULT_TTS_VOICES: Record<TTSProviderId, string> = {
   'glm-tts': 'tongtong',
   'qwen-tts': 'Cherry',
   'browser-native-tts': 'default',
-  'google-tts': 'en-US-Standard-C',
+  'google-tts': 'es-US-Chirp3-HD-Kore',
 };
 
 /**
  * Get voices for a specific TTS provider
  */
+/**
+ * Mapea voces Google Journey (retiradas del catálogo) a su equivalente Chirp 3 HD.
+ * Mantiene idioma y género: Journey-F/O → Kore (femenina), Journey-D → Charon (masculina).
+ */
+export function migrateLegacyGoogleVoice(voice: string): string {
+  const m = /^([a-z]{2}-[A-Z]{2})-Journey-([A-Z])$/.exec(voice);
+  if (!m) return voice;
+  return `${m[1]}-Chirp3-HD-${m[2] === 'D' ? 'Charon' : 'Kore'}`;
+}
+
 export function getTTSVoices(providerId: TTSProviderId): TTSVoiceInfo[] {
   return TTS_PROVIDERS[providerId]?.voices || [];
 }

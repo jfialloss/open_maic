@@ -13,6 +13,7 @@ import type { TTSProviderId } from '@/lib/audio/types';
 import { generateMediaForOutlines } from '@/lib/media/media-orchestrator';
 import { createLogger } from '@/lib/logger';
 import { TTS_PROVIDERS } from '@/lib/audio/constants';
+import { fetchWithRetry } from '@/lib/utils/fetch-retry';
 
 const log = createLogger('SceneGenerator');
 const TTS_MAX_TEXT_LENGTH: Partial<Record<TTSProviderId, number>> = {
@@ -373,7 +374,7 @@ export async function generateAndStoreTTS(
 
   const ttsProviderConfig = settings.ttsProvidersConfig?.[settings.ttsProviderId];
   const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : '';
-  const response = await fetch('/api/generate/tts', {
+  const response = await fetchWithRetry('/api/generate/tts', {
     method: 'POST',
     headers: { 
       'Content-Type': 'application/json',

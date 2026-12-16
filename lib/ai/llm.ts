@@ -121,7 +121,8 @@ function buildDisableThinking(
       // Gemini 2.5 Flash/Flash-Lite: uses thinkingBudget=0 (fully off)
       // Gemini 2.5 Pro: minimum thinkingBudget=128 (cannot fully disable)
       if (modelId.startsWith('gemini-3')) {
-        const level = modelId.includes('flash') ? 'minimal' : 'low';
+        // 'minimal' solo existe en gemini-3-flash(-preview); 3.6/3.8 Flash lo rechazan (solo low/medium/high).
+        const level = modelId.startsWith('gemini-3-flash') ? 'minimal' : 'low';
         log.info(
           `[thinking-adapter] Model ${modelId} cannot fully disable thinking, using thinkingLevel=${level}`,
         );
