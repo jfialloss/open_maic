@@ -311,9 +311,8 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
     icon: '/logos/gemini.svg',
     models: [
       {
-        // Estable. Límites según aistudio.google.com/docs/models/gemini-3.8-flash (2026-12-15).
-        id: 'gemini-3.8-flash',
-        name: 'Gemini 3.8 Flash',
+        id: 'gemini-3-flash-preview',
+        name: 'Gemini 3 Flash',
         contextWindow: 1048576,
         outputWindow: 65536,
         capabilities: {
@@ -328,8 +327,9 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
         },
       },
       {
-        id: 'gemini-3-flash-preview',
-        name: 'Gemini 3 Flash',
+        // Estable. Límites según aistudio.google.com/docs/models/gemini-3.8-flash (2026-12-15).
+        id: 'gemini-3.8-flash',
+        name: 'Gemini 3.8 Flash',
         contextWindow: 1048576,
         outputWindow: 65536,
         capabilities: {

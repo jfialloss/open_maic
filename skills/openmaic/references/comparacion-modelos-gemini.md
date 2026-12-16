@@ -54,12 +54,23 @@ Usa el texto exacto en las dos rondas.
 
 **Decisión sugerida:** cambiar a 3.8 Flash si gana o empata en calidad y no aparecen fallas nuevas. El costo extra está estimado en menos de $40 al mes al ritmo actual.
 
-## Pasar a producción
+## Resultado en producción (2026-12-16)
 
-Desde la rama `feat/tts-chirp3-modelo-configurable`, **`gemini-3.8-flash` es el modelo por defecto** (si `GENERATION_MODEL` no está definida). Para que el selector de la UI lo muestre, `GOOGLE_MODELS` en Cloud Run debe incluirlo (hoy lista modelos retirados).
+Se probó `gemini-3.8-flash` en producción con dos cursos de Interacción profunda y **se volvió a `gemini-3-flash-preview`**:
 
-Para volver al modelo anterior sin recompilar:
+| Paso | 3-flash-preview | 3.8 Flash (`high`) | 3.8 Flash (`medium`) |
+|---|---|---|---|
+| Estructura del curso | ~18 s | 47,5 s | 53,3 s |
+| Escena de diapositivas | ~15 s | 82,8 s | 137,2 s |
+| Escena interactiva | ~32 s | — | 67-93 s |
+| Tokens de salida por escena | ~3.900 | 13.000-27.000 | 13.000-24.000 |
+
+Con nuestros prompts, 3.8 Flash genera de 3 a 6 veces más tokens por escena, y bajar el razonamiento a `medium` no lo corrigió. Eso lo hace más lento y unas 2-3 veces más caro.
+
+## Volver a probar otro modelo
+
+El modelo se cambia sin recompilar con `GENERATION_MODEL` en Cloud Run. `GOOGLE_MODELS` debe coincidir con él para que la UI lo muestre:
 
 ```
-gcloud run services update open-maic --region us-central1 --project sh-newman --update-env-vars GENERATION_MODEL=google:gemini-3-flash-preview
+gcloud run services update open-maic --region us-central1 --project sh-newman --update-env-vars GENERATION_MODEL=google:gemini-3-flash-preview,GOOGLE_MODELS=gemini-3-flash-preview
 ```

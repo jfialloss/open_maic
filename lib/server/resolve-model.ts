@@ -31,7 +31,7 @@ export function getThinkingConfigFromBody(body: unknown): ThinkingConfig | undef
 }
 
 /** Modelo por defecto si GENERATION_MODEL no está definido. */
-export const FALLBACK_GENERATION_MODEL = 'google:gemini-3.8-flash';
+export const FALLBACK_GENERATION_MODEL = 'google:gemini-3-flash-preview';
 
 /** Modelo de generación configurado en el servidor (GENERATION_MODEL) o el de respaldo. */
 export function getServerGenerationModel(): string {

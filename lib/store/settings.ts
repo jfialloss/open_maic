@@ -332,7 +332,7 @@ function ensureBuiltInProviders(state: Partial<SettingsState>): void {
       delete state.providersConfig![pid as ProviderId];
       if (state.providerId === pid) {
         state.providerId = 'google';
-        state.modelId = 'gemini-3.8-flash';
+        state.modelId = 'gemini-3-flash-preview';
       }
     }
   });
@@ -382,7 +382,7 @@ const migrateFromOldStorage = () => {
 
   // Parse model selection
   let providerId: ProviderId = 'google';
-  let modelId = 'gemini-3.8-flash';
+  let modelId = 'gemini-3-flash-preview';
   if (oldLlmModel) {
     const [pid, mid] = oldLlmModel.split(':');
     if (pid && mid) {
@@ -445,7 +445,7 @@ export const useSettingsStore = create<SettingsState>()(
       return {
         // Initial state (use migrated data if available)
         providerId: migratedData?.providerId || 'google',
-        modelId: migratedData?.modelId || 'gemini-3.8-flash',
+        modelId: migratedData?.modelId || 'gemini-3-flash-preview',
         providersConfig: migratedData?.providersConfig || getDefaultProvidersConfig(),
         ttsModel: migratedData?.ttsModel || 'openai-tts',
         selectedAgentIds: migratedData?.selectedAgentIds || ['default-1', 'default-2', 'default-3'],
@@ -948,7 +948,7 @@ export const useSettingsStore = create<SettingsState>()(
     },
     {
       name: 'settings-storage',
-      version: 4,
+      version: 5,
       // Migrate persisted state
       migrate: (persistedState: unknown, version: number) => {
         const state = persistedState as Partial<SettingsState>;
@@ -1053,11 +1053,11 @@ export const useSettingsStore = create<SettingsState>()(
           delete stateRecord.webSearchIsServerConfigured;
         }
 
-        // v3 → v4: modelos Google viejos (preview o retirados) → gemini-3.8-flash.
-        // El servidor decide el modelo real (GENERATION_MODEL); esto alinea lo que muestra la UI.
-        const legacyGoogleModels = ['gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash'];
-        if (state.providerId === 'google' && legacyGoogleModels.includes(state.modelId ?? '')) {
-          state.modelId = 'gemini-3.8-flash';
+        // v4 → v5: se volvió a gemini-3-flash-preview (3.8 Flash resultó 2-4x más lento con
+        // nuestros prompts). Alinea la UI con el modelo real que usa el servidor (GENERATION_MODEL).
+        const otherGoogleModels = ['gemini-3.8-flash', 'gemini-2.5-pro', 'gemini-2.5-flash'];
+        if (state.providerId === 'google' && otherGoogleModels.includes(state.modelId ?? '')) {
+          state.modelId = 'gemini-3-flash-preview';
         }
 
         // v3 → v4: voces Google Journey → Chirp 3 HD
