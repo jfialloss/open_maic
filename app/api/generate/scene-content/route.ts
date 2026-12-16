@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
         log.info(`[Thinking] Injected default thinkingBudget=4096 for Gemini 2.5 interactive scene`);
       } else if (modelString.includes('gemini-3')) {
         thinkingConfig = { enabled: true };
-        log.info(`[Thinking] Injected default thinkingLevel=high for Gemini 3.x interactive scene`);
+        log.info(`[Thinking] Thinking enabled for Gemini 3.x (level per model: see getGeminiThinkingLevel) interactive scene`);
       }
     }
 

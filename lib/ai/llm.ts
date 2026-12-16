@@ -179,7 +179,7 @@ function buildEnableThinking(
     case 'google': {
       // Gemini 3.x: uses thinkingLevel (no numeric budget)
       if (modelId.startsWith('gemini-3')) {
-        return { google: { thinkingConfig: { thinkingLevel: 'high' } } };
+        return { google: { thinkingConfig: { thinkingLevel: getGeminiThinkingLevel(modelId) } } };
       }
       // Gemini 2.5: uses thinkingBudget
       if (budgetTokens !== undefined) {
@@ -199,6 +199,23 @@ function buildEnableThinking(
     default:
       return undefined;
   }
+}
+
+/** Gemini 3.6/3.8 Flash: con 'high' razonan ~8x más que gemini-3-flash-preview (~3,4x más lento). */
+function isTunedGeminiFlash(modelId: string): boolean {
+  return /^gemini-3\.[6-9]-flash/.test(modelId);
+}
+
+/**
+ * Nivel de razonamiento al habilitar thinking en Gemini 3.x.
+ * - gemini-3-flash-preview y Pro: 'high' (comportamiento original).
+ * - 3.6/3.8 Flash: GEMINI_THINKING_LEVEL (low | medium | high), por defecto 'medium'.
+ *   Medido 2026-12-16: high ≈ 69 s / 4.300 tokens de razonamiento; medium ≈ 34-40 s / ~1.200.
+ */
+function getGeminiThinkingLevel(modelId: string): 'low' | 'medium' | 'high' {
+  if (!isTunedGeminiFlash(modelId)) return 'high';
+  const env = process.env.GEMINI_THINKING_LEVEL?.trim().toLowerCase();
+  return env === 'low' || env === 'medium' || env === 'high' ? env : 'medium';
 }
 
 /**
@@ -228,6 +245,10 @@ function buildThinkingProviderOptions(
 function getDefaultProviderOptions(modelId: string): ProviderOptions | undefined {
   if (modelId === 'gemini-3.1-pro-preview') {
     return { google: { thinkingConfig: { thinkingLevel: 'high' } } };
+  }
+  // 3.6/3.8 Flash: nivel explícito para que la latencia sea predecible.
+  if (isTunedGeminiFlash(modelId)) {
+    return { google: { thinkingConfig: { thinkingLevel: getGeminiThinkingLevel(modelId) } } };
   }
   return undefined;
 }
