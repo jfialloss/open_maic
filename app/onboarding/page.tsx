@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/hooks/use-auth';
 import { createLogger } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { takeReturn } from '@/lib/utils/return-to';
 import { GraduationCap, Loader2, Check } from 'lucide-react';
 
 const log = createLogger('Onboarding');
@@ -47,7 +48,7 @@ export default function OnboardingPage() {
         createdAt: existing?.createdAt || serverTimestamp()
       }, { merge: true });
       toast.success('¡Perfil configurado con éxito!');
-      router.push('/');
+      router.push(takeReturn());
     } catch (error) {
       log.error('Failed to create profile', error);
       toast.error('Ocurrió un error al configurar tu perfil.');

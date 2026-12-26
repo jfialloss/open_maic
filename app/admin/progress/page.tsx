@@ -57,12 +57,12 @@ function getMappedLevel(grade: string): string | null {
     '8º Grado de EGB': '8vo de EGB',
     '9º Grado de EGB': '9no de EGB',
     '10º Grado de EGB': '10mo de EGB',
-    '1º de Bachillerato': '1ro de BGU',
-    '2º de Bachillerato': '2do de BGU',
-    '3º de Bachillerato': '3ro de BGU',
-    '1º Curso de Bachillerato': '1ro de BGU',
-    '2º Curso de Bachillerato': '2do de BGU',
-    '3º Curso de Bachillerato': '3ro de BGU',
+    '1º de Bachillerato': '1ro BGU',
+    '2º de Bachillerato': '2do BGU',
+    '3º de Bachillerato': '3ro BGU',
+    '1º Curso de Bachillerato': '1ro BGU',
+    '2º Curso de Bachillerato': '2do BGU',
+    '3º Curso de Bachillerato': '3ro BGU',
   };
   return gradeMap[grade] || null;
 }

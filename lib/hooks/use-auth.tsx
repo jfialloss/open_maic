@@ -6,6 +6,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { toast } from 'sonner';
+import { rememberReturn, takeReturn } from '@/lib/utils/return-to';
 
 const ALLOWED_DOMAINS = [
   'spearhead.global',
@@ -80,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (pathname === '/login') {
-            router.push('/');
+            router.push(takeReturn());
           }
         } else {
           // For non-admins, read role from Firestore
@@ -101,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
               }
               if (pathname === '/login' || pathname === '/onboarding') {
-                router.push('/');
+                router.push(takeReturn());
               }
             } else {
               setRole(null);
@@ -121,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (pathname !== '/login' && pathname !== '/onboarding') {
            // Maybe we want to allow viewing classes without login? 
            // For now, OpenMAIC requires login.
+           rememberReturn();
            router.push('/login');
         }
       }

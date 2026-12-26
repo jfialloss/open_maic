@@ -13,7 +13,9 @@ import { useWhiteboardHistoryStore } from '@/lib/store/whiteboard-history';
 import { createLogger } from '@/lib/logger';
 import { MediaStageProvider } from '@/lib/contexts/media-stage-context';
 import { generateMediaForOutlines } from '@/lib/media/media-orchestrator';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { processCloudDownload } from '@/lib/utils/cloud-sync';
 
 const log = createLogger('Classroom');
 
@@ -35,11 +37,13 @@ export default function ClassroomDetailPage() {
   });
 
   const loadClassroom = useCallback(async () => {
+    // El store puede conservar el curso anterior: solo cuenta el de esta dirección
+    const loaded = () => useStageStore.getState().stage?.id === classroomId;
     try {
       await loadFromStorage(classroomId);
 
       // If IndexedDB had no data, try server-side storage (API-generated classrooms)
-      if (!useStageStore.getState().stage) {
+      if (!loaded()) {
         log.info('No IndexedDB data, trying server-side storage for:', classroomId);
         try {
           const res = await fetch(`/api/classroom?id=${encodeURIComponent(classroomId)}`);
@@ -57,6 +61,25 @@ export default function ClassroomDetailPage() {
           }
         } catch (fetchErr) {
           log.warn('Server-side storage fetch failed:', fetchErr);
+        }
+      }
+
+      // Abierto por enlace directo: se trae de la biblioteca global
+      if (!loaded()) {
+        await auth.authStateReady();
+        if (!auth.currentUser) return; // useAuth lleva a iniciar sesión y después vuelve aquí
+        const saved = await getDoc(doc(db, 'global_classrooms', classroomId));
+        if (saved.exists() && saved.data().scenes?.length) {
+          await processCloudDownload(classroomId, saved.data());
+          await loadFromStorage(classroomId);
+        }
+        if (!loaded()) {
+          setError(
+            saved.exists()
+              ? 'Este curso todavía se está creando. Vuelve en unos minutos.'
+              : 'Este curso ya no está en la biblioteca.',
+          );
+          return;
         }
       }
 
@@ -238,13 +261,13 @@ export default function ClassroomDetailPage() {
           {loading ? (
             <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-900">
               <div className="text-center text-muted-foreground">
-                <p>Loading classroom...</p>
+                <p>Abriendo el curso…</p>
               </div>
             </div>
           ) : error ? (
             <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-900">
               <div className="text-center">
-                <p className="text-destructive mb-4">Error: {error}</p>
+                <p className="text-destructive mb-4">{error}</p>
                 <button
                   onClick={() => {
                     setError(null);
@@ -253,7 +276,7 @@ export default function ClassroomDetailPage() {
                   }}
                   className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
                 >
-                  Retry
+                  Intentar de nuevo
                 </button>
               </div>
             </div>

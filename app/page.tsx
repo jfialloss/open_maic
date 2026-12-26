@@ -111,12 +111,12 @@ function getMappedLevel(grade: string): string | null {
     '8º Grado de EGB': '8vo de EGB',
     '9º Grado de EGB': '9no de EGB',
     '10º Grado de EGB': '10mo de EGB',
-    '1º de Bachillerato': '1ro de BGU',
-    '2º de Bachillerato': '2do de BGU',
-    '3º de Bachillerato': '3ro de BGU',
-    '1º Curso de Bachillerato': '1ro de BGU',
-    '2º Curso de Bachillerato': '2do de BGU',
-    '3º Curso de Bachillerato': '3ro de BGU',
+    '1º de Bachillerato': '1ro BGU',
+    '2º de Bachillerato': '2do BGU',
+    '3º de Bachillerato': '3ro BGU',
+    '1º Curso de Bachillerato': '1ro BGU',
+    '2º Curso de Bachillerato': '2do BGU',
+    '3º Curso de Bachillerato': '3ro BGU',
   };
   return gradeMap[grade] || null;
 }
@@ -161,9 +161,9 @@ function getSyllabusContext(subject?: string, grade?: string, topic?: string, en
       '8º Grado de EGB': '8vo de EGB',
       '9º Grado de EGB': '9no de EGB',
       '10º Grado de EGB': '10mo de EGB',
-      '1º de Bachillerato': '1ro de BGU',
-      '2º de Bachillerato': '2do de BGU',
-      '3º de Bachillerato': '3ro de BGU',
+      '1º de Bachillerato': '1ro BGU',
+      '2º de Bachillerato': '2do BGU',
+      '3º de Bachillerato': '3ro BGU',
     };
     mappedLevel = grade ? gradeMap[grade] : null;
   }
@@ -273,6 +273,19 @@ function HomePage() {
       setForm((prev) => ({ ...prev, requirement: cachedRequirement }));
     }
   }
+
+  // Tema que llega por enlace y aún no tiene curso: queda elegido, listo para crearlo
+  useEffect(() => {
+    if (!storeHydrated) return;
+    const params = new URLSearchParams(window.location.search);
+    const subject = params.get('materia');
+    const topic = params.get('tema');
+    if (!topic || !subject || !['matematicas', 'ciencias', 'lengua', 'sociales'].includes(subject)) return;
+    window.history.replaceState(null, '', '/');
+    const requirement = `Quiero que me des una clase sobre el tema: "${topic}".`;
+    setForm((prev) => ({ ...prev, subject, topic, requirement }));
+    toast.info('Aún no hay un curso de este tema', { description: 'Ya está elegido. Puedes crearlo ahora.' });
+  }, [storeHydrated]);
 
   const needsSetup = storeHydrated && !currentModelId;
   const [languageOpen, setLanguageOpen] = useState(false);

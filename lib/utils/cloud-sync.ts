@@ -268,7 +268,8 @@ export async function processCloudDownload(stageId: string, cloudDataRaw: any): 
   }
 
   await saveStageData(stageId, {
-    stage: cloudData.stage,
+    // Ya está en la nube: sin esta marca, quien lo abre lo volvería a publicar a su nombre.
+    stage: { ...cloudData.stage, isPublishedToCloud: true },
     scenes: cloudData.scenes || [],
     currentSceneId: cloudData.currentSceneId || '',
     chats: cloudData.chats || [],
@@ -294,23 +295,18 @@ export async function findSimilarGlobalClassroom(subject: string, requirement: s
     return null;
   }
 
-  // Fetch recent classrooms from this subject for Curricular matching
+  // Curricular Approach (Enfoque guiado por bloque/tema)
+  // Exigimos exactitud en el tema curricular asignado
   const q = query(
     collection(firestoreDb, 'global_classrooms'),
     where('subject', '==', subject),
-    limit(50)
+    where('stage.topic', '==', topic),
+    limit(10)
   );
-  const snap = await getDocs(q);
+  const found = (await getDocs(q)).docs.map((d) => d.data() as CloudClassroom);
 
-  for (const docSnap of snap.docs) {
-    const data = docSnap.data() as CloudClassroom;
-    
-    // Curricular Approach (Enfoque guiado por bloque/tema)
-    // Exigimos exactitud en el tema curricular asignado
-    if (data.stage?.topic === topic) {
-      return data;
-    }
-  }
-  
-  return null;
+  // Primero los terminados y, entre ellos, el más reciente
+  const ready = (c: CloudClassroom) => Number((c.status ?? 'completed') === 'completed');
+  found.sort((a, b) => ready(b) - ready(a) || (b.createdAtTime ?? 0) - (a.createdAtTime ?? 0));
+  return found[0] ?? null;
 }
