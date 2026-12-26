@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, Suspense, useRef } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, Sparkles, AlertCircle, AlertTriangle, ArrowLeft, Bot } from 'lucide-react';
@@ -205,6 +206,7 @@ function GenerationPreviewContent() {
 
         const parseResponse = await fetch('/api/parse-pdf', {
           method: 'POST',
+          headers: await authHeaders(),
           body: parseFormData,
           signal,
         });
@@ -322,7 +324,7 @@ function GenerationPreviewContent() {
           wsSettings.webSearchProvidersConfig?.[wsSettings.webSearchProviderId]?.apiKey;
         const res = await fetch('/api/web-search', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
           body: JSON.stringify({
             query: currentSession.requirements.requirement,
             apiKey: wsApiKey || undefined,

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   PieChart,
@@ -95,6 +96,7 @@ async function gradeShortAnswerQuestion(
     const modelConfig = getCurrentModelConfig();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      ...(await authHeaders()),
       'x-model': modelConfig.modelString,
       'x-api-key': modelConfig.apiKey,
     };

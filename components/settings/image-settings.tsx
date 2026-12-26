@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -77,6 +78,7 @@ export function ImageSettings({ selectedProviderId }: ImageSettingsProps) {
       const response = await fetch('/api/verify-image-provider', {
         method: 'POST',
         headers: {
+          ...(await authHeaders()),
           'x-image-provider': selectedProviderId,
           'x-image-model': imageModelId || '',
           'x-api-key': currentConfig?.apiKey || '',

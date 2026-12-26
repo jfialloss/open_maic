@@ -4,20 +4,10 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { isAllowedEmail } from '../auth/allowed-emails';
 import { useRouter, usePathname } from 'next/navigation';
 import { toast } from 'sonner';
 import { rememberReturn, takeReturn } from '@/lib/utils/return-to';
-
-const ALLOWED_DOMAINS = [
-  'spearhead.global',
-  'newman.education',
-  'vitaprofamilia.org'
-];
-
-const ALLOWED_EMAILS = [
-  'spearhead.ec@gmail.com',
-  'tiendasfamilia2021@gmail.com'
-];
 
 export type UserRole = 'admin' | 'tutor' | 'student' | null;
 
@@ -46,12 +36,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         const userEmail = firebaseUser.email || '';
-        const domain = userEmail.split('@')[1];
-        const isAllowedDomain = domain && ALLOWED_DOMAINS.includes(domain);
-        const isAllowedEmail = ALLOWED_EMAILS.includes(userEmail);
         const isAdmin = adminEmail && userEmail === adminEmail;
 
-        if (!isAdmin && !isAllowedDomain && !isAllowedEmail) {
+        if (!isAdmin && !isAllowedEmail(userEmail)) {
           console.warn(`Access denied for email: ${userEmail}`);
           await auth.signOut();
           return;

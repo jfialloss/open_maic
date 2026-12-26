@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { replaceApiKeys } from '@/lib/utils/api-keys';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useSettingsStore } from '@/lib/store/settings';
@@ -44,7 +45,7 @@ export function GlobalSettingsSync() {
         const data = docSnap.data();
         isUpdatingFromFirebase.current = true;
         // Force the app to adopt global configuration instead of its own LocalStorage cache
-        useSettingsStore.setState(data);
+        useSettingsStore.setState((state) => replaceApiKeys(data, state));
         
         // Let Zustand finish the batched synchronous update before releasing the lock
         setTimeout(() => {
@@ -79,7 +80,8 @@ export function GlobalSettingsSync() {
          LOCAL_KEYS.forEach(k => delete payload[k as keyof typeof payload]);
          
          // Serialize and Parse to cleanly strip out any Zustand dispatcher functions
-         const cleanPayload = JSON.parse(JSON.stringify(payload));
+         // Las claves de IA nunca se suben: este documento lo leen todos los usuarios
+         const cleanPayload = replaceApiKeys(JSON.parse(JSON.stringify(payload)));
          
          // Save to global Firestore config
          setDoc(doc(db, 'system', 'settings'), cleanPayload, { merge: true }).catch(err => {

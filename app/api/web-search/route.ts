@@ -11,10 +11,14 @@ import { resolveWebSearchApiKey } from '@/lib/server/provider-config';
 import type { WebSearchResult } from '@/lib/types/web-search';
 import { createLogger } from '@/lib/logger';
 import { apiError, apiSuccess } from '@/lib/server/api-response';
+import { rejectUnauthenticated } from '@/lib/server/auth';
 
 const log = createLogger('WebSearch');
 
 export async function POST(req: Request) {
+  const denied = await rejectUnauthenticated(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { query, apiKey: clientApiKey } = body as {

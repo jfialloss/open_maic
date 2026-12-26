@@ -180,7 +180,7 @@ const DEFAULT_FILENAME = 'server-providers.yml';
 const _configs: Map<string, ServerConfig> = new Map();
 
 function buildConfig(yamlData: YamlData): ServerConfig {
-  return {
+  const config: ServerConfig = {
     providers: loadEnvSection(LLM_ENV_MAP, yamlData.providers),
     tts: loadEnvSection(TTS_ENV_MAP, yamlData.tts),
     asr: loadEnvSection(ASR_ENV_MAP, yamlData.asr),
@@ -189,6 +189,11 @@ function buildConfig(yamlData: YamlData): ServerConfig {
     video: loadEnvSection(VIDEO_ENV_MAP, yamlData.video),
     webSearch: loadEnvSection(WEB_SEARCH_ENV_MAP, yamlData['web-search']),
   };
+  // Veo usa la misma clave de Google que los modelos de texto si no tiene una propia
+  if (!config.video.veo && process.env.GOOGLE_API_KEY) {
+    config.video.veo = { apiKey: process.env.GOOGLE_API_KEY };
+  }
+  return config;
 }
 
 function logConfig(config: ServerConfig, label: string): void {

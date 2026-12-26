@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import {
@@ -321,7 +322,7 @@ export function AudioSettings({ onSave }: AudioSettingsProps = {}) {
 
       const response = await fetch('/api/generate/tts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify(requestBody),
       });
 
@@ -433,6 +434,7 @@ export function AudioSettings({ onSave }: AudioSettingsProps = {}) {
             try {
               const response = await fetch('/api/transcription', {
                 method: 'POST',
+                headers: await authHeaders(),
                 body: formData,
               });
 

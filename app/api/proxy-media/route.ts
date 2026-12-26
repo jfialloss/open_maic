@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validateUrlForSSRF } from '@/lib/server/ssrf-guard';
 import { apiError } from '@/lib/server/api-response';
+import { rejectUnauthenticated } from '@/lib/server/auth';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('ProxyMedia');
@@ -21,6 +22,9 @@ const log = createLogger('ProxyMedia');
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const denied = await rejectUnauthenticated(request);
+  if (denied) return denied;
+
   try {
     const { url } = await request.json();
 

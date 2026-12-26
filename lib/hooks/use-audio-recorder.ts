@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('AudioRecorder');
@@ -61,6 +62,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
 
         const response = await fetch('/api/transcription', {
           method: 'POST',
+          headers: await authHeaders(),
           body: formData,
         });
 

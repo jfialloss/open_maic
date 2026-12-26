@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -113,6 +114,7 @@ export function ASRSettings({ selectedProviderId }: ASRSettingsProps) {
             try {
               const response = await fetch('/api/transcription', {
                 method: 'POST',
+                headers: await authHeaders(),
                 body: formData,
               });
               if (response.ok) {

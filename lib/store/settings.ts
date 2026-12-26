@@ -9,6 +9,7 @@ import type { ProviderId } from '@/lib/ai/providers';
 import type { ProvidersConfig } from '@/lib/types/settings';
 import { PROVIDERS } from '@/lib/ai/providers';
 import type { TTSProviderId, ASRProviderId } from '@/lib/audio/types';
+import { replaceApiKeys } from '@/lib/utils/api-keys';
 import { DEFAULT_TTS_VOICES, migrateLegacyGoogleVoice } from '@/lib/audio/constants';
 import type { PDFProviderId } from '@/lib/pdf/types';
 import type { ImageProviderId, VideoProviderId } from '@/lib/media/types';
@@ -948,7 +949,7 @@ export const useSettingsStore = create<SettingsState>()(
     },
     {
       name: 'settings-storage',
-      version: 5,
+      version: 6,
       // Migrate persisted state
       migrate: (persistedState: unknown, version: number) => {
         const state = persistedState as Partial<SettingsState>;
@@ -1065,7 +1066,8 @@ export const useSettingsStore = create<SettingsState>()(
           state.ttsVoice = migrateLegacyGoogleVoice(state.ttsVoice);
         }
 
-        return state;
+        // v5 → v6: borrar las claves de IA que los ajustes compartidos dejaron en cada navegador
+        return version < 6 ? replaceApiKeys(state) : state;
       },
       // Custom merge: always sync built-in providers on every rehydrate,
       // so newly added providers/models appear without clearing cache.

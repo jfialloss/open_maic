@@ -7,6 +7,7 @@
  */
 
 import { useMediaGenerationStore } from '@/lib/store/media-generation';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { useSettingsStore } from '@/lib/store/settings';
 import { db, mediaFileKey } from '@/lib/utils/database';
 import type { SceneOutline } from '@/lib/types/generation';
@@ -277,7 +278,7 @@ async function fetchAsBlob(url: string): Promise<Blob> {
   if (url.startsWith('http://') || url.startsWith('https://')) {
     const res = await fetch('/api/proxy-media', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({ url }),
     });
     if (!res.ok) {

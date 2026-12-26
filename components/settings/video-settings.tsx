@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -76,6 +77,7 @@ export function VideoSettings({ selectedProviderId }: VideoSettingsProps) {
       const response = await fetch('/api/verify-video-provider', {
         method: 'POST',
         headers: {
+          ...(await authHeaders()),
           'x-video-provider': selectedProviderId,
           'x-video-model': videoModelId || '',
           'x-api-key': currentConfig?.apiKey || '',

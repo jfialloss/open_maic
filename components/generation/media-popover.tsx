@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useMemo, Fragment } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import type { LucideIcon } from 'lucide-react';
 import {
   Image as ImageIcon,
@@ -193,7 +194,7 @@ export function MediaPopover({ onSettingsOpen }: MediaPopoverProps) {
       const providerConfig = ttsProvidersConfig[ttsProviderId];
       const res = await fetch('/api/generate/tts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({
           text: t('settings.ttsTestTextDefault') || 'Hello, this is a test voice.',
           audioId: 'preview',

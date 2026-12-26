@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -65,7 +66,7 @@ export function PDFSettings({ selectedProviderId }: PDFSettingsProps) {
     try {
       const response = await fetch('/api/verify-pdf-provider', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({
           providerId: selectedProviderId,
           apiKey: providerConfig?.apiKey || '',

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { authHeaders } from '@/lib/utils/auth-headers';
 import {
   Check,
   Search,
@@ -156,7 +157,7 @@ export function ModelSelector({
       try {
         const response = await fetch('/api/verify-model', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
           body: JSON.stringify({
             apiKey,
             baseUrl,

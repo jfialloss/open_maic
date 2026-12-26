@@ -5,22 +5,12 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import { signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
+import { isAllowedEmail } from '@/lib/auth/allowed-emails';
 import { createLogger } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
 const log = createLogger('Login');
-
-const ALLOWED_DOMAINS = [
-  'spearhead.global',
-  'newman.education',
-  'vitaprofamilia.org'
-];
-
-const ALLOWED_EMAILS = [
-  'spearhead.ec@gmail.com',
-  'tiendasfamilia2021@gmail.com'
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,12 +22,10 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, googleProvider);
       
       const userEmail = result.user.email || '';
-      const domain = userEmail.split('@')[1];
-      const isAllowedEmail = ALLOWED_EMAILS.includes(userEmail);
       const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL;
       const isAdmin = adminEmail && userEmail === adminEmail;
 
-      if (!isAdmin && !isAllowedEmail && (!domain || !ALLOWED_DOMAINS.includes(domain))) {
+      if (!isAdmin && !isAllowedEmail(userEmail)) {
         await auth.signOut();
         toast.error('Acceso denegado', {
           description: 'Tu correo no pertenece a una organización autorizada.'

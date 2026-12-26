@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createLogger } from '@/lib/logger';
 import { validateUrlForSSRF } from '@/lib/server/ssrf-guard';
 import { apiError, apiSuccess } from '@/lib/server/api-response';
+import { rejectUnauthenticated } from '@/lib/server/auth';
 const log = createLogger('Azure Voices');
 
 export const maxDuration = 30;
@@ -11,6 +12,9 @@ export const maxDuration = 30;
  * Fetches available voices from Azure Speech Services
  */
 export async function POST(req: NextRequest) {
+  const denied = await rejectUnauthenticated(req);
+  if (denied) return denied;
+
   try {
     const { apiKey, baseUrl } = await req.json();
 

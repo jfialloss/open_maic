@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
-import { NextRequest } from 'next/server';
+import { isAllowedEmail } from '@/lib/auth/allowed-emails';
+import { apiError } from '@/lib/server/api-response';
 
 // Initialize Firebase Admin App if not already initialized
 if (!admin.apps.length) {
@@ -28,10 +29,10 @@ export interface AuthContext {
 }
 
 /**
- * Validates the Authorization header in a NextRequest
+ * Validates the Authorization header of a request and that the account is a verified, allowed email
  * Returns the decoded token if valid, throws an error if invalid
  */
-export async function authenticateRequest(req: NextRequest): Promise<AuthContext> {
+export async function authenticateRequest(req: Pick<Request, 'headers'>): Promise<AuthContext> {
   const authHeader = req.headers.get('authorization') || req.headers.get('Authorization');
   if (!authHeader?.startsWith('Bearer ')) {
     throw new Error('Missing or invalid Authorization header');
@@ -41,6 +42,10 @@ export async function authenticateRequest(req: NextRequest): Promise<AuthContext
   try {
     const decodedToken = await admin.auth().verifyIdToken(token);
     
+    if (!decodedToken.email_verified || !isAllowedEmail(decodedToken.email)) {
+      throw new Error('Account not allowed');
+    }
+
     // Optional: Extract custom claims like role if you use them
     const role = decodedToken.role || 'user';
     
@@ -52,5 +57,15 @@ export async function authenticateRequest(req: NextRequest): Promise<AuthContext
   } catch (error) {
     console.error('Token verification failed:', error);
     throw new Error('Unauthorized');
+  }
+}
+
+/** Returns a 401 response when the request has no valid session, or null when it may continue */
+export async function rejectUnauthenticated(req: Pick<Request, 'headers'>) {
+  try {
+    await authenticateRequest(req);
+    return null;
+  } catch {
+    return apiError('UNAUTHORIZED', 401, 'Unauthorized request');
   }
 }

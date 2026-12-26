@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/server/api-response';
+import { rejectUnauthenticated } from '@/lib/server/auth';
 import {
   isValidClassroomJobId,
   readClassroomGenerationJob,
@@ -9,6 +10,9 @@ import { buildRequestOrigin } from '@/lib/server/classroom-storage';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest, context: { params: Promise<{ jobId: string }> }) {
+  const denied = await rejectUnauthenticated(req);
+  if (denied) return denied;
+
   try {
     const { jobId } = await context.params;
 
