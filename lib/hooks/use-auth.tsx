@@ -62,13 +62,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (adminEmail && firebaseUser.email === adminEmail) {
           setRole('admin');
           
-          // Silently sync the admin to Firestore for record-keeping so they show up in the database alongside others
+          // Mantener al día los datos del admin. El rol no se escribe desde el navegador: las reglas de
+          // Firestore lo impiden. El primer admin se asigna en la consola de Firebase.
           try {
-            await setDoc(doc(db, 'users', firebaseUser.uid), {
-              role: 'admin',
-              email: firebaseUser.email,
-              displayName: firebaseUser.displayName || 'Admin'
-            }, { merge: true });
+            const adminRef = doc(db, 'users', firebaseUser.uid);
+            const adminDoc = await getDoc(adminRef);
+            if (adminDoc.data()?.role === 'admin') {
+              await setDoc(adminRef, {
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName || 'Admin'
+              }, { merge: true });
+            } else {
+              console.warn("Admin account has no role 'admin' in Firestore; set it from the Firebase console.");
+            }
           } catch (e) {
             console.error('Failed to sync admin to Firestore DB:', e);
           }
@@ -80,8 +86,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // For non-admins, read role from Firestore
           try {
             const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-            if (userDoc.exists()) {
-              const data = userDoc.data();
+            const data = userDoc.data();
+            // Un documento sin rol (creado por la sincronización del perfil) también pasa por el registro
+            if (data?.role) {
               setRole(data.role as UserRole);
               
               if (data.displayName !== firebaseUser.displayName && firebaseUser.displayName) {

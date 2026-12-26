@@ -20,12 +20,48 @@ service cloud.firestore {
       return request.auth != null && (getRole() == 'admin' || getRole() == 'tutor');
     }
 
-    // Perfil de Usuario y Progreso (Solo el dueño puede leer y escribir, incluyendo subcolecciones)
+    // Rol guardado antes y después de la escritura (null si el documento no lo tiene)
+    function oldRole() {
+      return resource.data.get('role', null);
+    }
+    function newRole() {
+      return request.resource.data.get('role', null);
+    }
+
+    // El correo solo se puede guardar si es el de la propia cuenta
+    function ownEmailOrUnchanged(before) {
+      return request.resource.data.get('email', null) == before
+        || request.resource.data.get('email', '') == request.auth.token.get('email', '');
+    }
+
+    // Perfil de Usuario. El campo "role" decide los permisos en toda la plataforma:
+    // nadie cambia el suyo y solo un administrador cambia el de otra persona.
     match /users/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || isStaff());
-      allow write: if request.auth != null && (request.auth.uid == userId || isStaff());
-      
-      match /{document=**} {
+
+      // Alta propia: siempre como alumno. Un administrador puede crear a otra persona con cualquier rol.
+      allow create: if request.auth != null && (
+        (request.auth.uid == userId && newRole() == 'student' && ownEmailOrUnchanged(null)) ||
+        (request.auth.uid != userId && isAdmin() && newRole() in ['student', 'tutor', 'admin'])
+      );
+
+      // Datos propios: todo menos el rol. Un perfil antiguo sin rol solo puede quedar como alumno.
+      allow update: if request.auth != null && request.auth.uid == userId
+        && (newRole() == oldRole() || (oldRole() == null && newRole() == 'student'))
+        && ownEmailOrUnchanged(resource.data.get('email', null));
+
+      // Datos de otra persona: el personal edita el perfil, pero el rol solo lo cambia un administrador.
+      allow update: if request.auth != null && request.auth.uid != userId && (
+        (isStaff() && newRole() == oldRole()) ||
+        (isAdmin() && newRole() in ['student', 'tutor', 'admin'])
+      );
+
+      // Borrar y volver a crear también sería cambiar el rol.
+      allow delete: if request.auth != null && request.auth.uid != userId && isAdmin();
+
+      // Progreso y demás subcolecciones. Lleva {subcollection} delante porque, en la versión 2,
+      // {document=**} a solas también incluye users/{userId} y anularía las reglas de arriba.
+      match /{subcollection}/{document=**} {
         allow read: if request.auth != null && (request.auth.uid == userId || isStaff());
         allow write: if request.auth != null && (request.auth.uid == userId || isStaff());
       }

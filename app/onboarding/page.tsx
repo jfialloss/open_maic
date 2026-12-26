@@ -3,20 +3,19 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { createLogger } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { GraduationCap, Briefcase, Loader2, Check } from 'lucide-react';
+import { GraduationCap, Loader2, Check } from 'lucide-react';
 
 const log = createLogger('Onboarding');
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const [selectedRole, setSelectedRole] = useState<'tutor' | 'student' | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // If unauthenticated entirely, bounce to login
@@ -34,22 +33,23 @@ export default function OnboardingPage() {
     );
   }
 
-  const handleSaveRole = async () => {
-    if (!selectedRole) return;
-    
+  const handleCreateProfile = async () => {
     try {
       setIsSaving(true);
-      await setDoc(doc(db, 'users', user.uid), {
-        role: selectedRole,
+      const userRef = doc(db, 'users', user.uid);
+      const existing = (await getDoc(userRef)).data();
+      // El alta siempre es de alumno; solo un administrador asigna el rol de tutor.
+      await setDoc(userRef, {
+        role: 'student',
         email: user.email,
         displayName: user.displayName,
-        grade: '5º Grado de EGB', // Grado predeterminado para sincronización temprana
-        createdAt: serverTimestamp()
-      });
+        grade: existing?.grade || '5º Grado de EGB', // Grado predeterminado para sincronización temprana
+        createdAt: existing?.createdAt || serverTimestamp()
+      }, { merge: true });
       toast.success('¡Perfil configurado con éxito!');
       router.push('/');
     } catch (error) {
-      log.error('Failed to save role', error);
+      log.error('Failed to create profile', error);
       toast.error('Ocurrió un error al configurar tu perfil.');
     } finally {
       setIsSaving(false);
@@ -81,25 +81,14 @@ export default function OnboardingPage() {
             transition={{ delay: 0.2 }}
             className="text-sm text-muted-foreground/80 mb-8"
           >
-            Para personalizar tu experiencia, cuéntanos cómo usarás la plataforma.
+            Tu cuenta se creará como alumno. Si eres docente, pide a un administrador que te asigne el rol de tutor.
           </motion.p>
 
-          <div className="grid grid-cols-2 gap-4 w-full mb-8">
+          <div className="flex justify-center w-full mb-8">
             <RoleCard
               icon={GraduationCap}
               title="Alumno"
               description="Aprende y participa"
-              selected={selectedRole === 'student'}
-              onClick={() => setSelectedRole('student')}
-              delay={0.3}
-            />
-            <RoleCard
-              icon={Briefcase}
-              title="Tutor"
-              description="Diseña y enseña"
-              selected={selectedRole === 'tutor'}
-              onClick={() => setSelectedRole('tutor')}
-              delay={0.4}
             />
           </div>
 
@@ -110,8 +99,8 @@ export default function OnboardingPage() {
             className="w-full"
           >
             <Button
-              onClick={handleSaveRole}
-              disabled={!selectedRole || isSaving}
+              onClick={handleCreateProfile}
+              disabled={isSaving}
               className="w-full h-12 bg-sky-600 hover:bg-sky-700 text-white transition-all shadow-sm group font-medium"
             >
               {isSaving ? (
@@ -126,51 +115,32 @@ export default function OnboardingPage() {
   );
 }
 
-function RoleCard({ 
-  icon: Icon, 
-  title, 
-  description, 
-  selected, 
-  onClick, 
-  delay 
-}: { 
-  icon: any; 
-  title: string; 
-  description: string; 
-  selected: boolean; 
-  onClick: () => void; 
-  delay: number;
+function RoleCard({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: any;
+  title: string;
+  description: string;
 }) {
   return (
-    <motion.button
+    <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay }}
-      onClick={onClick}
-      className={`relative flex flex-col items-center p-6 rounded-xl border-2 transition-all duration-200 text-left cursor-pointer group hover:shadow-md ${
-        selected 
-          ? 'border-sky-500 bg-sky-50 dark:bg-sky-500/10 shadow-sm' 
-          : 'border-border/50 bg-white dark:bg-slate-800 hover:border-sky-200 dark:hover:border-sky-800/50'
-      }`}
+      transition={{ delay: 0.3 }}
+      className="relative flex flex-col items-center p-6 rounded-xl border-2 border-sky-500 bg-sky-50 dark:bg-sky-500/10 shadow-sm"
     >
-      {selected && (
-        <div className="absolute top-3 right-3 text-sky-500">
-          <Check className="size-4 stroke-[3]" />
-        </div>
-      )}
-      <div className={`p-3 rounded-full mb-4 transition-colors ${
-        selected 
-          ? 'bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400' 
-          : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 group-hover:bg-sky-50 dark:group-hover:bg-sky-900/30 group-hover:text-sky-500/70'
-      }`}>
+      <div className="absolute top-3 right-3 text-sky-500">
+        <Check className="size-4 stroke-[3]" />
+      </div>
+      <div className="p-3 rounded-full mb-4 bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400">
         <Icon className="size-6" />
       </div>
-      <h3 className={`font-semibold mb-1 ${selected ? 'text-sky-700 dark:text-sky-400' : 'text-slate-700 dark:text-slate-200'}`}>
-        {title}
-      </h3>
+      <h3 className="font-semibold mb-1 text-sky-700 dark:text-sky-400">{title}</h3>
       <p className="text-[11px] text-muted-foreground max-w-[120px] text-center leading-tight">
         {description}
       </p>
-    </motion.button>
+    </motion.div>
   );
 }

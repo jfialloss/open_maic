@@ -25,7 +25,7 @@ const GRADES = [
 ];
 
 export default function AdminUsersPage() {
-  const { role: currentUserRole, loading: authLoading } = useAuth();
+  const { user: currentUser, role: currentUserRole, loading: authLoading } = useAuth();
   const router = useRouter();
   
   const [users, setUsers] = useState<UserData[]>([]);
@@ -212,11 +212,12 @@ export default function AdminUsersPage() {
                         className="bg-slate-100 dark:bg-slate-800 border-none rounded px-2 py-1 outline-none text-xs text-slate-700 dark:text-slate-300"
                         value={user.role}
                         onChange={(e) => handleUpdateUser(user.id, { role: e.target.value })}
-                        disabled={savingId === user.id || (user.role === 'admin' && currentUserRole !== 'admin')}
+                        disabled={savingId === user.id || currentUserRole !== 'admin' || user.id === currentUser?.uid}
+                        title={currentUserRole !== 'admin' ? 'Solo un administrador puede cambiar roles' : user.id === currentUser?.uid ? 'No puedes cambiar tu propio rol' : undefined}
                       >
                         <option value="student">Alumno</option>
                         <option value="tutor">Tutor</option>
-                        {currentUserRole === 'admin' && <option value="admin">Administrador</option>}
+                        <option value="admin">Administrador</option>
                       </select>
                     </td>
                     <td className="px-6 py-4">
