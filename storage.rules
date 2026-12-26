@@ -2,19 +2,28 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    
+
+    // Solo cuentas con correo verificado y autorizado. Es la misma lista de lib/hooks/use-auth.tsx
+    // y app/login/page.tsx: si cambia una, hay que cambiar las demás.
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && (request.auth.token.get('email', '').lower().matches('[^@]+@(spearhead[.]global|newman[.]education|vitaprofamilia[.]org)')
+          || request.auth.token.get('email', '').lower() in ['spearhead.ec@gmail.com', 'tiendasfamilia2021@gmail.com']);
+    }
+
     // Carpeta de archivos PDF base para los cursos generados
     match /source_pdfs/{userId}/{fileName} {
       // Solo el usuario dueño puede leer sus PDFs originales y subir nuevos
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isMember() && request.auth.uid == userId;
     }
     
     // Carpeta de Media (Imágenes generadas, Audio TTS) para cursos
     match /courses_media/{classroomId}/{fileName} {
       // Cualquiera autenticado puede leer para ver los cursos
-      allow read: if request.auth != null;
+      allow read: if isMember();
       // Solo el creador original o un administrador puede modificar archivos del curso
-      allow write: if request.auth != null && (
+      allow write: if isMember() && (
         firestore.get(/databases/(default)/documents/global_classrooms/$(classroomId)).data.createdBy == request.auth.uid || 
         firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
@@ -22,8 +31,8 @@ service firebase.storage {
 
     // Carpeta de Audio (TTS pregenerados) para cursos
     match /courses_audio/{classroomId}/{fileName} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && (
+      allow read: if isMember();
+      allow write: if isMember() && (
         firestore.get(/databases/(default)/documents/global_classrooms/$(classroomId)).data.createdBy == request.auth.uid || 
         firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );

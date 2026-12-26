@@ -1,6 +1,6 @@
 import { db as dexieDb } from './database';
 import { db as firestoreDb, storage as firebaseStorage } from '../firebase';
-import { doc, setDoc, getDocs, collection, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { toast } from 'sonner';
 import { createLogger } from '@/lib/logger';
@@ -69,6 +69,14 @@ export async function publishStageToCloud(
     const stageData = await loadStageData(stageId);
     if (!stageData) {
       throw new Error(`Cannot publish: Stage ${stageId} not found locally.`);
+    }
+
+    // Un curso descargado de la biblioteca es de otra persona: no se vuelve a publicar a nombre de quien lo abre
+    const published = await getDoc(doc(firestoreDb, 'global_classrooms', stageId));
+    if (published.exists() && published.data().createdBy !== userUid) {
+      await dexieDb.stages.update(stageId, { isPublishedToCloud: true });
+      log.info(`Classroom ${stageId} belongs to another author, skipping publish.`);
+      return;
     }
 
     // Si ya hay un proceso subiendo este curso, abortamos silenciosamente

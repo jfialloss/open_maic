@@ -3,6 +3,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
+    // Solo cuentas con correo verificado y autorizado. Es la misma lista de lib/hooks/use-auth.tsx
+    // y app/login/page.tsx: si cambia una, hay que cambiar las demás.
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && (request.auth.token.get('email', '').lower().matches('[^@]+@(spearhead[.]global|newman[.]education|vitaprofamilia[.]org)')
+          || request.auth.token.get('email', '').lower() in ['spearhead.ec@gmail.com', 'tiendasfamilia2021@gmail.com']);
+    }
+
     // Obtener rol de forma segura
     function getRole() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid)) 
@@ -12,12 +21,12 @@ service cloud.firestore {
 
     // Función de validación de admin global
     function isAdmin() {
-      return request.auth != null && getRole() == 'admin';
+      return isMember() && getRole() == 'admin';
     }
 
     // Función de validación de staff (admin o tutor)
     function isStaff() {
-      return request.auth != null && (getRole() == 'admin' || getRole() == 'tutor');
+      return isMember() && (getRole() == 'admin' || getRole() == 'tutor');
     }
 
     // Rol guardado antes y después de la escritura (null si el documento no lo tiene)
@@ -37,54 +46,59 @@ service cloud.firestore {
     // Perfil de Usuario. El campo "role" decide los permisos en toda la plataforma:
     // nadie cambia el suyo y solo un administrador cambia el de otra persona.
     match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isStaff());
+      allow read: if isMember() && (request.auth.uid == userId || isStaff());
 
       // Alta propia: siempre como alumno. Un administrador puede crear a otra persona con cualquier rol.
-      allow create: if request.auth != null && (
+      allow create: if isMember() && (
         (request.auth.uid == userId && newRole() == 'student' && ownEmailOrUnchanged(null)) ||
         (request.auth.uid != userId && isAdmin() && newRole() in ['student', 'tutor', 'admin'])
       );
 
       // Datos propios: todo menos el rol. Un perfil antiguo sin rol solo puede quedar como alumno.
-      allow update: if request.auth != null && request.auth.uid == userId
+      allow update: if isMember() && request.auth.uid == userId
         && (newRole() == oldRole() || (oldRole() == null && newRole() == 'student'))
         && ownEmailOrUnchanged(resource.data.get('email', null));
 
       // Datos de otra persona: el personal edita el perfil, pero el rol solo lo cambia un administrador.
-      allow update: if request.auth != null && request.auth.uid != userId && (
+      allow update: if isMember() && request.auth.uid != userId && (
         (isStaff() && newRole() == oldRole()) ||
         (isAdmin() && newRole() in ['student', 'tutor', 'admin'])
       );
 
       // Borrar y volver a crear también sería cambiar el rol.
-      allow delete: if request.auth != null && request.auth.uid != userId && isAdmin();
+      allow delete: if isMember() && request.auth.uid != userId && isAdmin();
 
       // Progreso y demás subcolecciones. Lleva {subcollection} delante porque, en la versión 2,
       // {document=**} a solas también incluye users/{userId} y anularía las reglas de arriba.
       match /{subcollection}/{document=**} {
-        allow read: if request.auth != null && (request.auth.uid == userId || isStaff());
-        allow write: if request.auth != null && (request.auth.uid == userId || isStaff());
+        allow read: if isMember() && (request.auth.uid == userId || isStaff());
+        allow write: if isMember() && (request.auth.uid == userId || isStaff());
       }
     }
 
     // Configuraciones del Sistema
     match /system/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 
     // Biblioteca Global de Cursos
     match /global_classrooms/{classroomId} {
       // Cualquiera autenticado puede leer para descargar cursos
-      allow read: if request.auth != null;
+      allow read: if isMember();
       
-      // Solo administradores o el creador del curso pueden escribir o borrar
-      allow create, update: if request.auth != null && (
+      // Quien crea un curso queda como su creador
+      allow create: if isMember() && (
         request.auth.uid == request.resource.data.createdBy || 
         isAdmin()
       );
+
+      // Solo el creador o un administrador lo editan, y el creador nunca cambia
+      allow update: if isMember()
+        && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
+        && (request.auth.uid == resource.data.get('createdBy', null) || isAdmin());
       
-      allow delete: if request.auth != null && (
+      allow delete: if isMember() && (
         request.auth.uid == resource.data.createdBy || 
         isAdmin()
       );
@@ -104,11 +118,14 @@ service cloud.firestore {
 
     // Rastreo de Sesiones de Usuario
     match /user_sessions/{sessionId} {
-      // El dueño de la sesión puede crearla y actualizarla
-      allow create, update: if request.auth != null && request.auth.uid == request.resource.data.uid;
+      // El dueño de la sesión puede crearla y actualizarla, pero no tomar la de otra persona
+      allow create: if isMember() && request.auth.uid == request.resource.data.uid;
+      allow update: if isMember()
+        && request.auth.uid == resource.data.uid
+        && request.auth.uid == request.resource.data.uid;
       
       // Solo el dueño o el staff pueden leer las sesiones
-      allow read: if request.auth != null && (
+      allow read: if isMember() && (
         isStaff() || request.auth.uid == resource.data.uid
       );
     }
