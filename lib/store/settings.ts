@@ -831,7 +831,6 @@ export const useSettingsStore = create<SettingsState>()(
               let autoVideoProvider: VideoProviderId | undefined;
               let autoVideoModel: string | undefined;
               let autoImageEnabled: boolean | undefined;
-              let autoVideoEnabled: boolean | undefined;
 
               if (!state.autoConfigApplied) {
                 // PDF: unpdf → mineru if server has it
@@ -882,9 +881,7 @@ export const useSettingsStore = create<SettingsState>()(
                   const models = VIDEO_PROVIDERS[autoVideoProvider]?.models;
                   if (models?.length) autoVideoModel = models[0].id;
                 }
-                if (serverVideoIds.length > 0 && !state.videoGenerationEnabled) {
-                  autoVideoEnabled = true;
-                }
+                // Los videos se cobran por uso: empiezan apagados
               }
 
               // LLM auto-select: when modelId is empty
@@ -932,9 +929,6 @@ export const useSettingsStore = create<SettingsState>()(
                 ...(autoVideoModel && { videoModelId: autoVideoModel }),
                 ...(autoImageEnabled !== undefined && {
                   imageGenerationEnabled: autoImageEnabled,
-                }),
-                ...(autoVideoEnabled !== undefined && {
-                  videoGenerationEnabled: autoVideoEnabled,
                 }),
                 ...(autoProviderId && { providerId: autoProviderId }),
                 ...(autoModelId && { modelId: autoModelId }),
